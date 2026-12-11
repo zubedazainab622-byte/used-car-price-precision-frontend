@@ -133,7 +133,7 @@ export function ModelsPage() {
         <div className="border-b border-slate-200 px-6 py-4">
           <h3 className="text-lg font-bold text-slate-900">Regression Algorithm Leaderboard</h3>
           <p className="text-xs text-slate-500">
-            All models trained on identical deduplicated splits with log-price target transformation
+            Selected via composite validation score across 5-Fold CV RMSE/MAE/R² and Test RMSE/MAE
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -143,9 +143,10 @@ export function ModelsPage() {
                 <th className="px-6 py-3.5">Algorithm</th>
                 <th className="px-4 py-3.5">Test R²</th>
                 <th className="px-4 py-3.5">5-Fold CV R²</th>
-                <th className="px-4 py-3.5">MAE (₹)</th>
-                <th className="px-4 py-3.5">RMSE (₹)</th>
-                <th className="px-4 py-3.5">MAPE (%)</th>
+                <th className="px-4 py-3.5">CV RMSE (₹)</th>
+                <th className="px-4 py-3.5">Test MAE (₹)</th>
+                <th className="px-4 py-3.5">Test RMSE (₹)</th>
+                <th className="px-4 py-3.5">Score</th>
                 <th className="px-4 py-3.5">Status</th>
               </tr>
             </thead>
@@ -163,9 +164,14 @@ export function ModelsPage() {
                       {m.cv_r2_mean.toFixed(4)}{' '}
                       <span className="text-xs text-slate-400">(±{m.cv_r2_std.toFixed(3)})</span>
                     </td>
+                    <td className="px-4 py-4 text-slate-800">
+                      {m.cv_rmse_mean ? formatINR(m.cv_rmse_mean) : '—'}
+                    </td>
                     <td className="px-4 py-4 text-slate-800">{formatINR(m.mae)}</td>
                     <td className="px-4 py-4 text-slate-800">{formatINR(m.rmse)}</td>
-                    <td className="px-4 py-4 text-slate-600">{m.mape.toFixed(1)}%</td>
+                    <td className="px-4 py-4 font-semibold text-slate-700">
+                      {m.selection_score ? m.selection_score.toFixed(3) : '—'}
+                    </td>
                     <td className="px-4 py-4">
                       {isBest ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">

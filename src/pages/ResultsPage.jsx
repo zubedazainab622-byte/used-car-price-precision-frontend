@@ -10,6 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
   Calendar,
@@ -20,6 +21,7 @@ import {
   History,
   Info,
   ShieldCheck,
+  SlidersHorizontal,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
@@ -71,11 +73,25 @@ export function ResultsPage() {
   const dep = prediction.depreciation || {};
   const factors = prediction.factors || [];
   const specs = prediction.specs_used || {};
+  const benchmark = prediction.market_model_benchmark;
+  const reliability = prediction.reliability || {};
+  const reliabilityWarnings = reliability.warnings || [];
+  const activeCalendarYear = dep.current_year || new Date().getFullYear();
+  const vehicleAge =
+    dep.car_age_years !== undefined
+      ? dep.car_age_years
+      : Math.max(0, activeCalendarYear - Number(req.year || activeCalendarYear));
+
   const retentionCurve = (dep.segment_curve || []).map((pt) => ({
     age: `${pt.car_age} yr`,
     retention: pt.retention_pct,
     priceLakhs: Number((pt.median_price / 100000).toFixed(2)),
   }));
+
+  const expectedDiff =
+    dep.expected_price_difference !== undefined
+      ? dep.expected_price_difference
+      : -(dep.projected_one_year_drop || 0);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
@@ -97,12 +113,32 @@ export function ResultsPage() {
         </Link>
       </div>
 
-      {/* Hero Price Valuation Card */}
+      {/* Reliability / Out-of-Distribution Warning Banner */}
+      {reliabilityWarnings.length > 0 && (
+        <div className="mb-6 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 text-amber-100">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+            <div>
+              <div className="text-sm font-bold text-amber-300">
+                Prediction Reliability Notice ({reliability.level === 'low' ? 'Lower Confidence' : 'Advisory'})
+              </div>
+              <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-amber-100/90">
+                {reliabilityWarnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SECTION 1 & 2: Estimated Resale Market Value + Estimated Price Range */}
       <div className="relative overflow-hidden rounded-3xl border border-sky-500/30 bg-gradient-to-br from-[#0f1c36] via-[#0b1324] to-[#070b14] p-7 shadow-2xl sm:p-9">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-sky-500/15 blur-3xl" />
 
-        <div className="relative grid items-center gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-7">
+        <div className="relative grid items-start gap-8 lg:grid-cols-12">
+          {/* Left: Vehicle summary & Estimated Resale Market Value explanation */}
+          <div className="lg:col-span-6">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-sky-500/20 px-3 py-1 text-xs font-semibold text-sky-300 ring-1 ring-sky-400/30">
                 {prediction.model_used}
@@ -115,7 +151,7 @@ export function ResultsPage() {
             <h1 className="mt-4 text-2xl font-bold text-white sm:text-3xl">
               {req.year} {req.brand} {req.model}
             </h1>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-300">
+            <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-300">
               <span className="inline-flex items-center gap-1.5">
                 <Gauge className="h-4 w-4 text-sky-400" />
                 {Number(req.km_driven).toLocaleString('en-IN')} km
@@ -126,49 +162,76 @@ export function ResultsPage() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="h-4 w-4 text-sky-400" />
-                {req.owner} · {req.seller_type}
+                {vehicleAge} {vehicleAge === 1 ? 'year' : 'years'} old ({activeCalendarYear} −{' '}
+                {req.year})
               </span>
             </div>
 
-            <p className="mt-5 text-sm leading-relaxed text-slate-300">
-              {prediction.explanation}
-            </p>
+            <div className="mt-5 rounded-2xl border border-slate-700/70 bg-slate-900/60 p-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-sky-300">
+                About This Valuation
+              </div>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
+                This is the estimated price at which the vehicle could potentially be sold in the
+                used-car market, based on the trained ML model ({prediction.model_used}).
+              </p>
+            </div>
           </div>
 
-          {/* Price Box */}
-          <div className="lg:col-span-5">
+          {/* Right: Estimated Resale Market Value + Estimated Price Range */}
+          <div className="space-y-4 lg:col-span-6">
+            {/* Section 1 Card */}
             <div className="rounded-2xl bg-white p-6 text-slate-900 shadow-xl">
               <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Estimated Fair Resale Price
+                Estimated Resale Market Value
               </div>
-              <div className="mt-2 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-                {formatINR(prediction.predicted_price)}
+              <div className="mt-2 flex flex-wrap items-baseline gap-3">
+                <span className="text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
+                  {formatINR(prediction.predicted_price)}
+                </span>
+                <span className="text-base font-semibold text-sky-600">
+                  ({formatLakhs(prediction.predicted_price)})
+                </span>
               </div>
-              <div className="mt-1 text-sm font-semibold text-sky-600">
-                {formatLakhs(prediction.predicted_price)}
-              </div>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                {prediction.explanation}
+              </p>
+            </div>
 
-              <div className="mt-5 rounded-xl border border-sky-100 bg-sky-50/70 p-3.5">
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheck className="h-4 w-4 text-sky-600" />
-                    {ci.coverage_pct || 80}% Confidence Range
+            {/* Section 2 Card: Estimated Price Range */}
+            <div className="rounded-2xl bg-white p-5 text-slate-900 shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <ShieldCheck className="h-4 w-4 text-sky-600" />
+                  {ci.validated
+                    ? `Estimated Price Range (${ci.coverage_pct || 80}% Prediction Interval)`
+                    : 'Estimated Price Range'}
+                </span>
+                {ci.validated && ci.empirical_test_coverage_pct != null && (
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                    Test Coverage: {ci.empirical_test_coverage_pct}%
                   </span>
-                  <span className="text-[11px] font-normal text-slate-500">Conformal CI</span>
-                </div>
-                <div className="mt-1.5 text-base font-bold text-slate-900">
-                  {formatINR(ci.low)} – {formatINR(ci.high)}
-                </div>
-                <div className="mt-1 text-[11px] text-slate-500">
-                  Calibrated from 5-fold cross-validation residuals
-                </div>
+                )}
               </div>
 
-              {prediction.market_model_median_price && (
-                <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
-                  <span>Dataset median for {req.model} (all years):</span>
-                  <span className="font-semibold text-slate-800">
-                    {formatINR(prediction.market_model_median_price)}
+              <div className="mt-2 text-xl font-extrabold text-slate-900 sm:text-2xl">
+                {formatINR(ci.low)} – {formatINR(ci.high)}
+              </div>
+
+              <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                This range represents the model&apos;s estimated prediction uncertainty. The actual
+                selling price may vary depending on vehicle condition and market demand.
+              </p>
+
+              {/* Show comparable dataset median ONLY if sufficient reliable records exist */}
+              {benchmark && benchmark.median_price != null && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+                  <span>
+                    Comparable dataset median for {req.brand} {req.model} ({benchmark.year_range},{' '}
+                    {benchmark.sample_count} listings):
+                  </span>
+                  <span className="font-bold text-slate-900">
+                    {formatINR(benchmark.median_price)}
                   </span>
                 </div>
               )}
@@ -177,19 +240,28 @@ export function ResultsPage() {
         </div>
       </div>
 
-      {/* Depreciation & Factors Grid */}
+      {/* SECTION 3 & 4 & 5 */}
       <div className="mt-8 grid gap-6 lg:grid-cols-12">
-        {/* Price Factors Breakdown */}
+        {/* SECTION 3: Factors Affecting Your Car's Value */}
         <div className="rounded-2xl bg-white p-6 text-slate-900 shadow-xl shadow-black/25 lg:col-span-7">
-          <div className="mb-5 flex items-center justify-between">
+          <div className="mb-4 flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">
-                Key Factors Influencing This Price
+              <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                <SlidersHorizontal className="h-5 w-5 text-sky-600" />
+                Factors Affecting Your Car&apos;s Value
               </h2>
-              <p className="text-xs text-slate-500">
-                Counterfactual sensitivity deltas computed directly by the trained ML model
+              <p className="mt-0.5 text-xs text-slate-500">
+                Single-feature model sensitivity analysis (one input changed at a time)
               </p>
             </div>
+          </div>
+
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-sky-100 bg-sky-50/70 px-3.5 py-2.5 text-xs text-slate-600">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
+            <span>
+              {prediction.sensitivity_disclaimer ||
+                'These figures represent estimated ML model sensitivities calculated by changing one input feature at a time while keeping all other features constant. They are not guaranteed market price reductions.'}
+            </span>
           </div>
 
           <div className="space-y-3.5">
@@ -206,25 +278,23 @@ export function ResultsPage() {
                       <div className="text-sm font-bold text-slate-900">{f.factor}</div>
                       <div className="text-xs font-medium text-sky-700">{f.value}</div>
                     </div>
-                    {f.impact_inr !== 0 && (
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          isPos
-                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                            : isNeg
-                            ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
-                            : 'bg-slate-100 text-slate-700'
-                        }`}
-                      >
-                        {isPos ? (
-                          <TrendingUp className="h-3.5 w-3.5" />
-                        ) : (
-                          <TrendingDown className="h-3.5 w-3.5" />
-                        )}
-                        {f.impact_inr > 0 ? '+' : ''}
-                        {formatINR(f.impact_inr)}
-                      </span>
-                    )}
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        isPos
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                          : isNeg
+                          ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
+                          : 'bg-slate-100 text-slate-700 ring-1 ring-slate-200'
+                      }`}
+                    >
+                      {isPos ? (
+                        <TrendingUp className="h-3.5 w-3.5" />
+                      ) : isNeg ? (
+                        <TrendingDown className="h-3.5 w-3.5" />
+                      ) : null}
+                      {f.impact_inr > 0 ? '+' : ''}
+                      {formatINR(f.impact_inr)}
+                    </span>
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{f.detail}</p>
                 </div>
@@ -233,46 +303,98 @@ export function ResultsPage() {
           </div>
         </div>
 
-        {/* Depreciation Summary & Curve */}
+        {/* Right Column: SECTION 4 (Depreciation Forecast) & SECTION 5 (Vehicle Specifications) */}
         <div className="space-y-6 lg:col-span-5">
+          {/* SECTION 4: Depreciation Forecast */}
           <div className="rounded-2xl bg-white p-6 text-slate-900 shadow-xl shadow-black/25">
-            <h2 className="text-lg font-bold text-slate-900">Depreciation Insights</h2>
+            <h2 className="text-lg font-bold text-slate-900">Depreciation Forecast</h2>
             <p className="text-xs text-slate-500">
-              Model-estimated value retention &amp; 1-year holding forecast
+              Calculated directly by passing updated vehicle age and mileage through the trained ML
+              model
             </p>
 
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-slate-50 p-3.5 ring-1 ring-slate-200/70">
-                <div className="text-[11px] font-semibold uppercase text-slate-500">
-                  Est. Total Depreciation
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
+                <div>
+                  <div className="text-xs font-semibold text-slate-600">
+                    Current Estimated Resale Value
+                  </div>
+                  <div className="text-[11px] text-slate-400">ML model baseline prediction</div>
                 </div>
-                <div className="mt-1 text-xl font-bold text-slate-900">
-                  {dep.total_depreciation_pct ?? 0}%
-                </div>
-                <div className="text-[11px] text-slate-500">
-                  ~{dep.annual_depreciation_pct ?? 0}% / year
+                <div className="text-base font-extrabold text-slate-900">
+                  {formatINR(prediction.predicted_price)}
                 </div>
               </div>
 
-              <div className="rounded-xl bg-sky-50/80 p-3.5 ring-1 ring-sky-200">
-                <div className="text-[11px] font-semibold uppercase text-sky-700">
-                  Next-Year Forecast
+              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
+                <div>
+                  <div className="text-xs font-semibold text-slate-600">Vehicle Age</div>
+                  <div className="text-[11px] text-slate-400">
+                    Current year ({activeCalendarYear}) − Manufacturing year ({req.year})
+                  </div>
                 </div>
-                <div className="mt-1 text-xl font-bold text-slate-900">
-                  {formatINR(dep.projected_next_year_price)}
+                <div className="text-base font-extrabold text-slate-900">
+                  {vehicleAge} {vehicleAge === 1 ? 'year' : 'years'}
                 </div>
-                <div className="text-[11px] text-amber-700">
-                  Est. -{formatINR(dep.projected_one_year_drop)} (+1 yr, +12k km)
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
+                <div>
+                  <div className="text-xs font-semibold text-slate-600">
+                    Estimated Depreciation Percentage
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Projected 1-year depreciation rate ((Current − Next Year) / Current)
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-base font-extrabold text-slate-900">
+                    {dep.one_year_depreciation_pct ?? 0}%
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-sky-50/80 p-3.5 ring-1 ring-sky-200">
+                  <div className="text-[11px] font-semibold uppercase text-sky-800">
+                    Value After +1 Year
+                  </div>
+                  <div className="mt-1 text-lg font-extrabold text-slate-900">
+                    {formatINR(dep.projected_next_year_price)}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    At {Number(dep.next_year_projected_km || 0).toLocaleString('en-IN')} km
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-amber-50/70 p-3.5 ring-1 ring-amber-200">
+                  <div className="text-[11px] font-semibold uppercase text-amber-800">
+                    Expected Difference
+                  </div>
+                  <div className="mt-1 text-lg font-extrabold text-amber-900">
+                    {expectedDiff > 0 ? '+' : ''}
+                    {formatINR(expectedDiff)}
+                  </div>
+                  <div className="text-[11px] text-amber-700">
+                    +{Number(dep.projected_annual_km || 0).toLocaleString('en-IN')} km/yr rate
+                  </div>
                 </div>
               </div>
             </div>
 
+            <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+              How it&apos;s calculated: We pass the same car into the trained {prediction.model_used}{' '}
+              model with +1 year of age and +{Number(dep.projected_annual_km || 0).toLocaleString('en-IN')}{' '}
+              km derived from this vehicle&apos;s observed annual usage ({Number(req.km_driven).toLocaleString('en-IN')}{' '}
+              km / {Math.max(1, vehicleAge)} yrs).
+            </p>
+
             {retentionCurve.length > 0 && (
-              <div className="mt-5">
+              <div className="mt-5 border-t border-slate-100 pt-4">
                 <div className="mb-2 text-xs font-semibold text-slate-700">
-                  {prediction.brand_category} Segment Value Retention Curve
+                  {prediction.brand_category} Segment Value Retention Curve (Dataset Median)
                 </div>
-                <div className="h-52 w-full">
+                <div className="h-44 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={retentionCurve}>
                       <defs>
@@ -307,18 +429,18 @@ export function ResultsPage() {
             )}
           </div>
 
-          {/* Technical Specs Used */}
-          <div className="rounded-2xl bg-white p-5 text-slate-900 shadow-xl shadow-black/25">
-            <div className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900">
+          {/* SECTION 5: Vehicle Specifications Used by the Model */}
+          <div className="rounded-2xl bg-white p-6 text-slate-900 shadow-xl shadow-black/25">
+            <div className="mb-3 flex items-center gap-2 text-base font-bold text-slate-900">
               <CheckCircle2 className="h-4 w-4 text-sky-600" />
-              Specs Processed by Pipeline
+              Vehicle Specifications Used by the Model
             </div>
             <div className="grid grid-cols-2 gap-2.5 text-xs text-slate-600">
               <div className="rounded-lg bg-slate-50 px-3 py-2">
                 Engine: <strong className="text-slate-900">{specs.engine_cc} CC</strong>
               </div>
               <div className="rounded-lg bg-slate-50 px-3 py-2">
-                Power: <strong className="text-slate-900">{specs.max_power_bhp} bhp</strong>
+                Max Power: <strong className="text-slate-900">{specs.max_power_bhp} bhp</strong>
               </div>
               <div className="rounded-lg bg-slate-50 px-3 py-2">
                 Mileage: <strong className="text-slate-900">{specs.mileage_kmpl} kmpl</strong>
@@ -326,8 +448,20 @@ export function ResultsPage() {
               <div className="rounded-lg bg-slate-50 px-3 py-2">
                 Seats: <strong className="text-slate-900">{specs.seats}</strong>
               </div>
+              <div className="rounded-lg bg-slate-50 px-3 py-2">
+                Fuel: <strong className="text-slate-900">{req.fuel}</strong>
+              </div>
+              <div className="rounded-lg bg-slate-50 px-3 py-2">
+                Transmission: <strong className="text-slate-900">{req.transmission}</strong>
+              </div>
+              <div className="rounded-lg bg-slate-50 px-3 py-2">
+                Owners: <strong className="text-slate-900">{req.owner}</strong>
+              </div>
+              <div className="rounded-lg bg-slate-50 px-3 py-2">
+                Seller Type: <strong className="text-slate-900">{req.seller_type}</strong>
+              </div>
             </div>
-            <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+            <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
               <span className="inline-flex items-center gap-1 text-slate-500">
                 <Info className="h-3.5 w-3.5" />
                 Saved to SQLite History

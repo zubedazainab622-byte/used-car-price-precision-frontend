@@ -124,13 +124,25 @@ export function PredictPage() {
 
   const modelMeta = catalog[form.brand]?.models?.[form.model];
   const validFuels = modelMeta?.fuels?.length ? modelMeta.fuels : ['Petrol', 'Diesel', 'CNG', 'LPG'];
+  const currentYear = new Date().getFullYear();
+  const validMinYear = modelMeta?.valid_min_year || 1994;
+  const validMaxYear = modelMeta?.valid_max_year || currentYear;
+  const datasetMaxYear = modelMeta?.max_year || 2020;
 
   const syncSpecsForSelection = (brand, model, fuel, currentCatalog = catalog) => {
     const m = currentCatalog[brand]?.models?.[model];
     if (!m) return {};
     const resolvedFuel = m.fuels?.includes(fuel) ? fuel : m.fuels?.[0] || fuel;
     const specs = m.typical_specs?.[resolvedFuel];
+    const minY = m.valid_min_year || 1994;
+    const maxY = m.valid_max_year || currentYear;
+    const currentY = Number(form.year);
+    const clampedYear =
+      !Number.isNaN(currentY) && currentY >= minY && currentY <= maxY
+        ? currentY
+        : Math.min(maxY, Math.max(minY, m.max_year || minY));
     return {
+      year: clampedYear,
       fuel: resolvedFuel,
       transmission: m.transmissions?.includes(form.transmission)
         ? form.transmission
@@ -187,8 +199,8 @@ export function PredictPage() {
   const validateForm = () => {
     if (!form.brand || !form.model) return 'Please select a valid Car Brand and Car Model.';
     const yr = Number(form.year);
-    if (!Number.isInteger(yr) || yr < 1994 || yr > 2024) {
-      return 'Manufacturing Year must be an integer between 1994 and 2024.';
+    if (!Number.isInteger(yr) || yr < validMinYear || yr > validMaxYear) {
+      return `Invalid manufacturing year for ${form.brand} ${form.model}. Available years: ${validMinYear}–${validMaxYear}.`;
     }
     const km = Number(form.km_driven);
     if (Number.isNaN(km) || km < 100 || km > 600000) {
@@ -342,17 +354,29 @@ export function PredictPage() {
           <div>
             <label className="mb-1.5 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-600">
               <span>Manufacturing Year</span>
-              <span className="font-normal normal-case text-slate-400">1994 – 2020 market</span>
+              <span className="font-normal normal-case text-slate-400">
+                Valid: {validMinYear} – {validMaxYear}
+              </span>
             </label>
             <input
               type="number"
-              min={1994}
-              max={2024}
+              min={validMinYear}
+              max={validMaxYear}
               value={form.year}
               onChange={(e) => setForm({ ...form, year: e.target.value })}
               className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-500/20"
               required
             />
+            {Number(form.year) > datasetMaxYear && (
+              <p className="mt-1 text-[11px] text-amber-700">
+                Note: Training data covers up to {datasetMaxYear}; predictions for {form.year} extrapolate beyond observed listings.
+              </p>
+            )}
+            {modelMeta && modelMeta.count < 10 && (
+              <p className="mt-1 text-[11px] text-amber-700">
+                Limited dataset coverage: only {modelMeta.count} cleaned listing(s) exist for {form.brand} {form.model}.
+              </p>
+            )}
           </div>
 
           {/* Kilometers Driven */}
