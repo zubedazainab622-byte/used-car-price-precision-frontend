@@ -404,8 +404,11 @@ export function PredictPage() {
 
           {/* Fuel Type */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Fuel Type
+            <label className="mb-1.5 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-600">
+              <span>Fuel Type</span>
+              <span className="font-normal normal-case text-slate-400">
+                Available: {validFuels.join(', ')}
+              </span>
             </label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {['Petrol', 'Diesel', 'CNG', 'LPG'].map((fuelOpt) => {
@@ -415,13 +418,19 @@ export function PredictPage() {
                   <button
                     key={fuelOpt}
                     type="button"
+                    disabled={!supported}
                     onClick={() => handleFuelChange(fuelOpt)}
+                    title={
+                      supported
+                        ? `Select ${fuelOpt}`
+                        : `${fuelOpt} is not available for ${form.brand} ${form.model}`
+                    }
                     className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
                       active
                         ? 'border-sky-500 bg-sky-600 text-white shadow-sm'
                         : supported
                         ? 'border-slate-300 bg-slate-50 text-slate-700 hover:border-sky-400'
-                        : 'border-slate-200 bg-slate-50/50 text-slate-400 hover:border-slate-300'
+                        : 'cursor-not-allowed border-slate-200 bg-slate-100/70 text-slate-400 opacity-45'
                     }`}
                   >
                     {fuelOpt}

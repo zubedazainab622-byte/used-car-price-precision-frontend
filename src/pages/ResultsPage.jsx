@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
+  Building2,
   Calendar,
   CarFront,
   CheckCircle2,
@@ -72,10 +73,14 @@ export function ResultsPage() {
   const ci = prediction.confidence_interval || {};
   const dep = prediction.depreciation || {};
   const factors = prediction.factors || [];
+  const summaryBullets = prediction.summary_bullets || [];
   const specs = prediction.specs_used || {};
   const benchmark = prediction.market_model_benchmark;
+  const bmInsights = prediction.brand_model_insights || {};
   const reliability = prediction.reliability || {};
   const reliabilityWarnings = reliability.warnings || [];
+  const minPrice = prediction.min_expected_price ?? ci.low;
+  const maxPrice = prediction.max_expected_price ?? ci.high;
   const activeCalendarYear = dep.current_year || new Date().getFullYear();
   const vehicleAge =
     dep.car_age_years !== undefined
@@ -132,12 +137,12 @@ export function ResultsPage() {
         </div>
       )}
 
-      {/* SECTION 1 & 2: Estimated Resale Market Value + Estimated Price Range */}
+      {/* SECTION 1, 2, 3, 7: Estimated Resale Price + Min/Max Expected Market Price + Model Confidence */}
       <div className="relative overflow-hidden rounded-3xl border border-sky-500/30 bg-gradient-to-br from-[#0f1c36] via-[#0b1324] to-[#070b14] p-7 shadow-2xl sm:p-9">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-sky-500/15 blur-3xl" />
 
         <div className="relative grid items-start gap-8 lg:grid-cols-12">
-          {/* Left: Vehicle summary & Estimated Resale Market Value explanation */}
+          {/* Left: Vehicle Summary & Plain-English Key Findings */}
           <div className="lg:col-span-6">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-sky-500/20 px-3 py-1 text-xs font-semibold text-sky-300 ring-1 ring-sky-400/30">
@@ -167,23 +172,28 @@ export function ResultsPage() {
               </span>
             </div>
 
-            <div className="mt-5 rounded-2xl border border-slate-700/70 bg-slate-900/60 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-sky-300">
-                About This Valuation
+            {summaryBullets.length > 0 && (
+              <div className="mt-5 rounded-2xl border border-slate-700/70 bg-slate-900/60 p-4">
+                <div className="text-xs font-semibold uppercase tracking-wider text-sky-300">
+                  Key Valuation Takeaways (Model-Derived)
+                </div>
+                <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-300">
+                  {summaryBullets.map((bullet) => (
+                    <li key={bullet} className="flex items-start gap-2">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400" />
+                      <span>{bullet}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
-                This is the estimated price at which the vehicle could potentially be sold in the
-                used-car market, based on the trained ML model ({prediction.model_used}).
-              </p>
-            </div>
+            )}
           </div>
 
-          {/* Right: Estimated Resale Market Value + Estimated Price Range */}
+          {/* Right: Estimated Resale Price + Min/Max Expected Price + Confidence */}
           <div className="space-y-4 lg:col-span-6">
-            {/* Section 1 Card */}
             <div className="rounded-2xl bg-white p-6 text-slate-900 shadow-xl">
               <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Estimated Resale Market Value
+                Estimated Resale Price
               </div>
               <div className="mt-2 flex flex-wrap items-baseline gap-3">
                 <span className="text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
@@ -196,71 +206,75 @@ export function ResultsPage() {
               <p className="mt-2 text-xs leading-relaxed text-slate-500">
                 {prediction.explanation}
               </p>
+
+              {/* Min & Max Expected Market Price Boxes */}
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Minimum Expected Market Price
+                  </div>
+                  <div className="mt-1 text-lg font-extrabold text-slate-900 sm:text-xl">
+                    {formatINR(minPrice)}
+                  </div>
+                  <div className="text-[11px] text-slate-500">{formatLakhs(minPrice)}</div>
+                </div>
+                <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-sky-800">
+                    Maximum Expected Market Price
+                  </div>
+                  <div className="mt-1 text-lg font-extrabold text-slate-900 sm:text-xl">
+                    {formatINR(maxPrice)}
+                  </div>
+                  <div className="text-[11px] text-sky-700">{formatLakhs(maxPrice)}</div>
+                </div>
+              </div>
             </div>
 
-            {/* Section 2 Card: Estimated Price Range */}
+            {/* Model Confidence / Prediction Uncertainty Card */}
             <div className="rounded-2xl bg-white p-5 text-slate-900 shadow-xl">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
                   <ShieldCheck className="h-4 w-4 text-sky-600" />
                   {ci.validated
-                    ? `Estimated Price Range (${ci.coverage_pct || 80}% Prediction Interval)`
-                    : 'Estimated Price Range'}
+                    ? `Model Confidence (${ci.coverage_pct || 80}% Prediction Interval)`
+                    : 'Model Prediction Uncertainty'}
                 </span>
                 {ci.validated && ci.empirical_test_coverage_pct != null && (
                   <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                    Test Coverage: {ci.empirical_test_coverage_pct}%
+                    Validated Test Coverage: {ci.empirical_test_coverage_pct}%
                   </span>
                 )}
               </div>
-
-              <div className="mt-2 text-xl font-extrabold text-slate-900 sm:text-2xl">
-                {formatINR(ci.low)} – {formatINR(ci.high)}
-              </div>
-
               <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                This range represents the model&apos;s estimated prediction uncertainty. The actual
-                selling price may vary depending on vehicle condition and market demand.
+                This range ({formatINR(minPrice)} – {formatINR(maxPrice)}) represents the
+                model&apos;s estimated prediction uncertainty calibrated from 5-fold cross-validation
+                residuals. Actual selling price may vary depending on vehicle condition and local
+                market demand.
               </p>
-
-              {/* Show comparable dataset median ONLY if sufficient reliable records exist */}
-              {benchmark && benchmark.median_price != null && (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
-                  <span>
-                    Comparable dataset median for {req.brand} {req.model} ({benchmark.year_range},{' '}
-                    {benchmark.sample_count} listings):
-                  </span>
-                  <span className="font-bold text-slate-900">
-                    {formatINR(benchmark.median_price)}
-                  </span>
-                </div>
-              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* SECTION 3 & 4 & 5 */}
+      {/* Main Content Grid */}
       <div className="mt-8 grid gap-6 lg:grid-cols-12">
-        {/* SECTION 3: Factors Affecting Your Car's Value */}
+        {/* Main Factors Influencing the Predicted Price */}
         <div className="rounded-2xl bg-white p-6 text-slate-900 shadow-xl shadow-black/25 lg:col-span-7">
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <div>
-              <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-                <SlidersHorizontal className="h-5 w-5 text-sky-600" />
-                Factors Affecting Your Car&apos;s Value
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Single-feature model sensitivity analysis (one input changed at a time)
-              </p>
-            </div>
+          <div className="mb-4">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <SlidersHorizontal className="h-5 w-5 text-sky-600" />
+              Main Factors Influencing the Predicted Price
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Single-feature model sensitivities paired with TreeSHAP global feature importance
+            </p>
           </div>
 
           <div className="mb-4 flex items-start gap-2 rounded-xl border border-sky-100 bg-sky-50/70 px-3.5 py-2.5 text-xs text-slate-600">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
             <span>
               {prediction.sensitivity_disclaimer ||
-                'These figures represent estimated ML model sensitivities calculated by changing one input feature at a time while keeping all other features constant. They are not guaranteed market price reductions.'}
+                'These figures represent estimated ML model sensitivities calculated by changing one input feature at a time while keeping all other features constant.'}
             </span>
           </div>
 
@@ -275,7 +289,14 @@ export function ResultsPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div className="text-sm font-bold text-slate-900">{f.factor}</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-slate-900">{f.factor}</span>
+                        {f.shap_weight_pct != null && (
+                          <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                            SHAP Share: {f.shap_weight_pct}%
+                          </span>
+                        )}
+                      </div>
                       <div className="text-xs font-medium text-sky-700">{f.value}</div>
                     </div>
                     <span
@@ -296,18 +317,23 @@ export function ResultsPage() {
                       {formatINR(f.impact_inr)}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{f.detail}</p>
+                  {f.summary && (
+                    <p className="mt-2 text-xs font-medium text-slate-800">{f.summary}</p>
+                  )}
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{f.detail}</p>
                 </div>
               );
             })}
           </div>
         </div>
 
-        {/* Right Column: SECTION 4 (Depreciation Forecast) & SECTION 5 (Vehicle Specifications) */}
+        {/* Right Column: Depreciation Insights + Brand/Model Resale Insights + Specs */}
         <div className="space-y-6 lg:col-span-5">
-          {/* SECTION 4: Depreciation Forecast */}
+          {/* Vehicle Condition & Depreciation Insights */}
           <div className="rounded-2xl bg-white p-6 text-slate-900 shadow-xl shadow-black/25">
-            <h2 className="text-lg font-bold text-slate-900">Depreciation Forecast</h2>
+            <h2 className="text-lg font-bold text-slate-900">
+              Vehicle Condition &amp; Depreciation Insights
+            </h2>
             <p className="text-xs text-slate-500">
               Calculated directly by passing updated vehicle age and mileage through the trained ML
               model
@@ -341,16 +367,14 @@ export function ResultsPage() {
               <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
                 <div>
                   <div className="text-xs font-semibold text-slate-600">
-                    Estimated Depreciation Percentage
+                    Estimated 1-Year Depreciation
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Projected 1-year depreciation rate ((Current − Next Year) / Current)
+                    Model-projected percentage change over the next 12 months
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-base font-extrabold text-slate-900">
-                    {dep.one_year_depreciation_pct ?? 0}%
-                  </div>
+                <div className="text-base font-extrabold text-slate-900">
+                  {dep.one_year_depreciation_pct ?? 0}%
                 </div>
               </div>
 
@@ -382,19 +406,12 @@ export function ResultsPage() {
               </div>
             </div>
 
-            <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
-              How it&apos;s calculated: We pass the same car into the trained {prediction.model_used}{' '}
-              model with +1 year of age and +{Number(dep.projected_annual_km || 0).toLocaleString('en-IN')}{' '}
-              km derived from this vehicle&apos;s observed annual usage ({Number(req.km_driven).toLocaleString('en-IN')}{' '}
-              km / {Math.max(1, vehicleAge)} yrs).
-            </p>
-
             {retentionCurve.length > 0 && (
               <div className="mt-5 border-t border-slate-100 pt-4">
                 <div className="mb-2 text-xs font-semibold text-slate-700">
                   {prediction.brand_category} Segment Value Retention Curve (Dataset Median)
                 </div>
-                <div className="h-44 w-full">
+                <div className="h-40 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={retentionCurve}>
                       <defs>
@@ -429,7 +446,41 @@ export function ResultsPage() {
             )}
           </div>
 
-          {/* SECTION 5: Vehicle Specifications Used by the Model */}
+          {/* Brand and Model Resale Insights */}
+          <div className="rounded-2xl bg-white p-6 text-slate-900 shadow-xl shadow-black/25">
+            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <Building2 className="h-4 w-4 text-sky-600" />
+              Brand and Model Resale Insights
+            </h2>
+            <div className="mt-3 space-y-2 text-xs text-slate-600">
+              <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2">
+                <span>Market Segment</span>
+                <strong className="text-slate-900">{bmInsights.brand_category || prediction.brand_category}</strong>
+              </div>
+              <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2">
+                <span>{req.brand} {req.model} Dataset Records</span>
+                <strong className="text-slate-900">
+                  {bmInsights.model_listing_count ?? reliability.model_record_count ?? 0} listings
+                  {bmInsights.observed_year_range ? ` (${bmInsights.observed_year_range})` : ''}
+                </strong>
+              </div>
+              {benchmark && benchmark.median_price != null ? (
+                <div className="flex justify-between rounded-lg bg-sky-50 px-3 py-2 text-sky-900">
+                  <span>
+                    Comparable Median ({benchmark.year_range}, {benchmark.sample_count} listings)
+                  </span>
+                  <strong>{formatINR(benchmark.median_price)}</strong>
+                </div>
+              ) : (
+                <div className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                  Comparable-year dataset median omitted because fewer than 10 exact-model
+                  listings exist within ±2 years of {req.year}.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Vehicle Specifications Used by the Model */}
           <div className="rounded-2xl bg-white p-6 text-slate-900 shadow-xl shadow-black/25">
             <div className="mb-3 flex items-center gap-2 text-base font-bold text-slate-900">
               <CheckCircle2 className="h-4 w-4 text-sky-600" />
@@ -441,6 +492,9 @@ export function ResultsPage() {
               </div>
               <div className="rounded-lg bg-slate-50 px-3 py-2">
                 Max Power: <strong className="text-slate-900">{specs.max_power_bhp} bhp</strong>
+              </div>
+              <div className="rounded-lg bg-slate-50 px-3 py-2">
+                Torque: <strong className="text-slate-900">{specs.torque_nm} Nm</strong>
               </div>
               <div className="rounded-lg bg-slate-50 px-3 py-2">
                 Mileage: <strong className="text-slate-900">{specs.mileage_kmpl} kmpl</strong>
@@ -455,10 +509,10 @@ export function ResultsPage() {
                 Transmission: <strong className="text-slate-900">{req.transmission}</strong>
               </div>
               <div className="rounded-lg bg-slate-50 px-3 py-2">
-                Owners: <strong className="text-slate-900">{req.owner}</strong>
-              </div>
-              <div className="rounded-lg bg-slate-50 px-3 py-2">
-                Seller Type: <strong className="text-slate-900">{req.seller_type}</strong>
+                Owners / Seller:{' '}
+                <strong className="text-slate-900">
+                  {req.owner} · {req.seller_type}
+                </strong>
               </div>
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">

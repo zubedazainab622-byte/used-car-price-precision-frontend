@@ -15,7 +15,7 @@ import { CarIllustration } from '../components/CarIllustration';
 
 export function HomePage({ health, modelsData }) {
   const bestModel = modelsData?.models?.[0];
-  const datasetRecords = health?.dataset_records || 6917;
+  const datasetRecords = health?.dataset_records;
 
   return (
     <div className="automotive-grid-bg">
@@ -73,13 +73,13 @@ export function HomePage({ health, modelsData }) {
               </div>
               <div>
                 <div className="text-2xl font-bold text-sky-400">
-                  {datasetRecords.toLocaleString('en-IN')}
+                  {datasetRecords ? datasetRecords.toLocaleString('en-IN') : '—'}
                 </div>
                 <div className="text-xs text-slate-400">Cleaned Market Listings</div>
               </div>
               <div>
                 <div className="text-2xl font-bold text-white">
-                  {modelsData?.models?.length || 5}
+                  {modelsData?.models?.length || '—'}
                 </div>
                 <div className="text-xs text-slate-400">ML Models Compared</div>
               </div>

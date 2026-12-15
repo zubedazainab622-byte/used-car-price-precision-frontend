@@ -348,10 +348,10 @@ export function AnalyticsPage() {
           </div>
         </ChartCard>
 
-        {/* 7. Permutation Feature Importance */}
+        {/* 7. Grouped TreeSHAP Feature Importance */}
         <ChartCard
-          title="ML Model Feature Importance (Test Set Permutation R²)"
-          subtitle="Relative contribution of each input feature to price prediction accuracy"
+          title="ML Model Feature Importance (Grouped Test-Set TreeSHAP)"
+          subtitle="Non-overlapping contribution of each input feature group learned by the selected model"
           className="lg:col-span-2"
         >
           <div className="h-80 w-full">
