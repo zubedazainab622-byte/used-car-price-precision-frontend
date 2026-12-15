@@ -576,14 +576,14 @@ export function ResultsPage() {
               {benchmark && benchmark.median_price != null ? (
                 <div className="flex justify-between rounded-lg bg-sky-50 px-3 py-2 text-sky-900">
                   <span>
-                    Comparable Median ({benchmark.year_range}, {benchmark.sample_count} listings)
+                    Age-Matched Median ({benchmark.year_range}, {benchmark.sample_count} listings)
                   </span>
                   <strong>{formatINR(benchmark.median_price)}</strong>
                 </div>
               ) : (
                 <div className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
-                  Comparable-year dataset median omitted because fewer than 10 exact-model
-                  listings exist within ±2 years of {req.year}.
+                  Age-matched dataset median omitted because fewer than 10 exact-model
+                  listings exist within ±2 years of {vehicleAge} years old.
                 </div>
               )}
             </div>
