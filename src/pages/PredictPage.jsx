@@ -1,18 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  Calculator,
-  Car,
-  ChevronDown,
-  ChevronUp,
-  Gauge,
+  ArrowRight,
   Info,
   Loader2,
-  Settings2,
   Sparkles,
 } from 'lucide-react';
 import { fetchCatalog, predictPrice } from '../services/api';
+import { getCarImage } from '../utils/carImages';
 
 const PRESETS = [
   {
@@ -27,7 +23,7 @@ const PRESETS = [
     seller_type: 'Individual',
   },
   {
-    label: '2018 Hyundai Creta (Automatic)',
+    label: '2018 Hyundai Creta (Auto)',
     brand: 'Hyundai',
     model: 'Creta',
     year: 2018,
@@ -42,10 +38,21 @@ const PRESETS = [
     brand: 'Honda',
     model: 'City',
     year: 2016,
-    km_driven: 62000,
+    km_driven: 55000,
     fuel: 'Petrol',
     transmission: 'Manual',
     owner: 'Second Owner',
+    seller_type: 'Individual',
+  },
+  {
+    label: '2017 Tata Indigo (Petrol)',
+    brand: 'Tata',
+    model: 'Indigo',
+    year: 2017,
+    km_driven: 50000,
+    fuel: 'Petrol',
+    transmission: 'Manual',
+    owner: 'First Owner',
     seller_type: 'Individual',
   },
   {
@@ -61,28 +68,35 @@ const PRESETS = [
   },
 ];
 
+const inputClass =
+  'w-full rounded-lg border border-[#E8E1D7] bg-[#F5F1E9]/45 px-4 py-2.5 text-sm font-medium text-[#292923] outline-none transition-colors focus:border-[#B96743] focus:bg-white';
+
+const labelClass = 'mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#77766D]';
+
 export function PredictPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const incomingPreset = location.state?.preset;
+
   const [catalog, setCatalog] = useState({});
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [showSpecs, setShowSpecs] = useState(false);
 
-  const [form, setForm] = useState({
-    brand: 'Maruti',
-    model: 'Swift',
-    year: 2017,
-    km_driven: 48000,
-    fuel: 'Diesel',
-    transmission: 'Manual',
-    owner: 'First Owner',
-    seller_type: 'Individual',
+  const [form, setForm] = useState(() => ({
+    brand: incomingPreset?.brand || 'Maruti',
+    model: incomingPreset?.model || 'Swift',
+    year: incomingPreset?.year || 2017,
+    km_driven: incomingPreset?.km_driven || 48000,
+    fuel: incomingPreset?.fuel || 'Diesel',
+    transmission: incomingPreset?.transmission || 'Manual',
+    owner: incomingPreset?.owner || 'First Owner',
+    seller_type: incomingPreset?.seller_type || 'Individual',
     mileage_kmpl: '',
     engine_cc: '',
     max_power_bhp: '',
     seats: '',
-  });
+  }));
 
   useEffect(() => {
     let active = true;
@@ -91,17 +105,18 @@ export function PredictPage() {
         if (!active) return;
         const cat = data.catalog || {};
         setCatalog(cat);
-        if (cat.Maruti?.models?.Swift) {
-          const specs = cat.Maruti.models.Swift.typical_specs?.Diesel;
-          if (specs) {
-            setForm((prev) => ({
-              ...prev,
-              mileage_kmpl: specs.mileage_kmpl,
-              engine_cc: specs.engine_cc,
-              max_power_bhp: specs.max_power_bhp,
-              seats: specs.seats,
-            }));
-          }
+        const initBrand = incomingPreset?.brand || 'Maruti';
+        const initModel = incomingPreset?.model || 'Swift';
+        const initFuel = incomingPreset?.fuel || 'Diesel';
+        const specs = cat[initBrand]?.models?.[initModel]?.typical_specs?.[initFuel];
+        if (specs) {
+          setForm((prev) => ({
+            ...prev,
+            mileage_kmpl: specs.mileage_kmpl,
+            engine_cc: specs.engine_cc,
+            max_power_bhp: specs.max_power_bhp,
+            seats: specs.seats,
+          }));
         }
       })
       .catch((err) => {
@@ -113,7 +128,7 @@ export function PredictPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [incomingPreset]);
 
   const brands = useMemo(() => Object.keys(catalog).sort(), [catalog]);
 
@@ -128,6 +143,8 @@ export function PredictPage() {
   const validMinYear = modelMeta?.valid_min_year || 1994;
   const validMaxYear = modelMeta?.valid_max_year || currentYear;
   const datasetMaxYear = modelMeta?.max_year || 2020;
+
+  const previewImage = getCarImage(form.brand, form.model);
 
   const syncSpecsForSelection = (brand, model, fuel, currentCatalog = catalog) => {
     const m = currentCatalog[brand]?.models?.[model];
@@ -204,16 +221,16 @@ export function PredictPage() {
     }
     const km = Number(form.km_driven);
     if (Number.isNaN(km) || km < 100 || km > 600000) {
-      return 'Kilometers Driven must be between 100 and 600,000 km.';
+      return 'Kilometres Driven must be between 100 and 600,000 km.';
     }
     if (form.mileage_kmpl !== '' && (Number(form.mileage_kmpl) <= 2 || Number(form.mileage_kmpl) > 50)) {
       return 'Mileage must be between 2 and 50 kmpl.';
     }
     if (form.engine_cc !== '' && (Number(form.engine_cc) < 500 || Number(form.engine_cc) > 6500)) {
-      return 'Engine displacement must be between 500 and 6,500 CC.';
+      return 'Engine capacity must be between 500 and 6,500 CC.';
     }
     if (form.max_power_bhp !== '' && (Number(form.max_power_bhp) < 25 || Number(form.max_power_bhp) > 800)) {
-      return 'Max power must be between 25 and 800 bhp.';
+      return 'Maximum power must be between 25 and 800 bhp.';
     }
     return '';
   };
@@ -254,372 +271,384 @@ export function PredictPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-300">
-          <Calculator className="h-3.5 w-3.5" />
-          Live ML Valuation Engine
-        </div>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight text-white">
-          Predict Your Car&apos;s Resale Price
-        </h1>
-        <p className="mt-1.5 text-sm text-slate-400">
-          Enter vehicle details below. Predictions are generated live by the trained ML model and
-          saved automatically to SQLite history.
-        </p>
-      </div>
-
-      {/* Quick Test Presets */}
-      <div className="mb-6">
-        <div className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-slate-400">
-          <Sparkles className="h-3.5 w-3.5 text-sky-400" />
-          Quick Sample Vehicles
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {PRESETS.map((preset) => (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => applyPreset(preset)}
-              className="rounded-xl border border-slate-700/80 bg-slate-900/70 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-sky-500/50 hover:bg-sky-500/10 hover:text-sky-300"
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Main White Form Surface */}
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-2xl bg-white p-6 text-slate-900 shadow-2xl shadow-black/35 sm:p-8"
-      >
-        {error && (
-          <div className="mb-6 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <div className="grid gap-6 sm:grid-cols-2">
-          {/* Car Brand */}
+    <div className="bg-[#F5F1E9] py-10 sm:py-14">
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+        {/* Editorial Heading */}
+        <div className="mb-8 flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Car Brand
-            </label>
-            <div className="relative">
-              <select
-                value={form.brand}
-                onChange={(e) => handleBrandChange(e.target.value)}
-                disabled={loadingCatalog}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-500/20"
+            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#B96743]">
+              VEHICLE APPRAISAL WORKSHEET
+            </div>
+            <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-[#292923] sm:text-4xl">
+              Let&apos;s Find Your Car&apos;s Market Value.
+            </h1>
+            <p className="mt-2 text-sm text-[#77766D] sm:text-base">
+              Tell us a little about your vehicle to receive an intelligent resale estimate.
+            </p>
+          </div>
+        </div>
+
+        {/* Quick Sample Presets */}
+        <div className="mb-6">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#77766D]">
+            <Sparkles className="h-3.5 w-3.5 text-[#B96743]" />
+            Quick Benchmark Vehicles
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => applyPreset(preset)}
+                className="rounded-lg border border-[#D9CBB9] bg-white px-3 py-1.5 text-xs font-medium text-[#292923] transition-colors hover:border-[#B96743] hover:text-[#B96743]"
               >
-                {brands.length === 0 ? (
-                  <option value={form.brand}>{form.brand}</option>
-                ) : (
-                  brands.map((b) => (
-                    <option key={b} value={b}>
-                      {b} ({catalog[b]?.count})
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-          </div>
-
-          {/* Car Model */}
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Car Model
-            </label>
-            <select
-              value={form.model}
-              onChange={(e) => handleModelChange(e.target.value)}
-              disabled={loadingCatalog}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-500/20"
-            >
-              {modelsForBrand.length === 0 ? (
-                <option value={form.model}>{form.model}</option>
-              ) : (
-                modelsForBrand.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
-
-          {/* Manufacturing Year */}
-          <div>
-            <label className="mb-1.5 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-600">
-              <span>Manufacturing Year</span>
-              <span className="font-normal normal-case text-slate-400">
-                Valid: {validMinYear} – {validMaxYear}
-              </span>
-            </label>
-            <input
-              type="number"
-              min={validMinYear}
-              max={validMaxYear}
-              value={form.year}
-              onChange={(e) => setForm({ ...form, year: e.target.value })}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-500/20"
-              required
-            />
-            {Number(form.year) > datasetMaxYear && (
-              <p className="mt-1 text-[11px] text-amber-700">
-                Note: Training data covers up to {datasetMaxYear}; predictions for {form.year} extrapolate beyond observed listings.
-              </p>
-            )}
-            {modelMeta && modelMeta.count < 10 && (
-              <p className="mt-1 text-[11px] text-amber-700">
-                Limited dataset coverage: only {modelMeta.count} cleaned listing(s) exist for {form.brand} {form.model}.
-              </p>
-            )}
-          </div>
-
-          {/* Kilometers Driven */}
-          <div>
-            <label className="mb-1.5 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-600">
-              <span>Kilometers Driven</span>
-              <span className="font-normal normal-case text-slate-400">100 – 600,000 km</span>
-            </label>
-            <div className="relative">
-              <input
-                type="number"
-                min={100}
-                max={600000}
-                step={1}
-                value={form.km_driven}
-                onChange={(e) => setForm({ ...form, km_driven: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 pr-12 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-500/20"
-                required
-              />
-              <span className="pointer-events-none absolute right-4 top-3.5 text-xs font-semibold text-slate-400">
-                km
-              </span>
-            </div>
-          </div>
-
-          {/* Fuel Type */}
-          <div>
-            <label className="mb-1.5 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-600">
-              <span>Fuel Type</span>
-              <span className="font-normal normal-case text-slate-400">
-                Available: {validFuels.join(', ')}
-              </span>
-            </label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {['Petrol', 'Diesel', 'CNG', 'LPG'].map((fuelOpt) => {
-                const active = form.fuel === fuelOpt;
-                const supported = validFuels.includes(fuelOpt);
-                return (
-                  <button
-                    key={fuelOpt}
-                    type="button"
-                    disabled={!supported}
-                    onClick={() => handleFuelChange(fuelOpt)}
-                    title={
-                      supported
-                        ? `Select ${fuelOpt}`
-                        : `${fuelOpt} is not available for ${form.brand} ${form.model}`
-                    }
-                    className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
-                      active
-                        ? 'border-sky-500 bg-sky-600 text-white shadow-sm'
-                        : supported
-                        ? 'border-slate-300 bg-slate-50 text-slate-700 hover:border-sky-400'
-                        : 'cursor-not-allowed border-slate-200 bg-slate-100/70 text-slate-400 opacity-45'
-                    }`}
-                  >
-                    {fuelOpt}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Transmission */}
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Transmission
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {['Manual', 'Automatic'].map((transOpt) => {
-                const active = form.transmission === transOpt;
-                return (
-                  <button
-                    key={transOpt}
-                    type="button"
-                    onClick={() => setForm({ ...form, transmission: transOpt })}
-                    className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${
-                      active
-                        ? 'border-sky-500 bg-sky-600 text-white shadow-sm'
-                        : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-sky-400'
-                    }`}
-                  >
-                    {transOpt}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Previous Owners */}
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Number of Previous Owners
-            </label>
-            <select
-              value={form.owner}
-              onChange={(e) => setForm({ ...form, owner: e.target.value })}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-500/20"
-            >
-              <option value="First Owner">First Owner (Code 0)</option>
-              <option value="Second Owner">Second Owner (Code 1)</option>
-              <option value="Third Owner">Third Owner (Code 2)</option>
-              <option value="Fourth & Above Owner">Fourth &amp; Above Owner (Code 3)</option>
-            </select>
-          </div>
-
-          {/* Seller Type */}
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Seller Type
-            </label>
-            <select
-              value={form.seller_type}
-              onChange={(e) => setForm({ ...form, seller_type: e.target.value })}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-500/20"
-            >
-              <option value="Individual">Individual</option>
-              <option value="Dealer">Dealer</option>
-              <option value="Trustmark Dealer">Trustmark Dealer</option>
-            </select>
+                {preset.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Auto-populated Technical Specs Toggle */}
-        <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <button
-            type="button"
-            onClick={() => setShowSpecs((prev) => !prev)}
-            className="flex w-full items-center justify-between text-left"
-          >
-            <div className="flex items-center gap-2.5">
-              <Settings2 className="h-4 w-4 text-sky-600" />
-              <div>
-                <div className="text-sm font-semibold text-slate-800">
-                  Technical Specifications (Auto-Populated from Model)
+        {/* Main White Form Container */}
+        <form
+          onSubmit={handleSubmit}
+          className="rounded-xl border border-[#E8E1D7] bg-white p-6 shadow-[0_4px_20px_rgba(41,41,35,0.04)] sm:p-9"
+        >
+          {error && (
+            <div className="mb-6 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Selected Model Editorial Preview */}
+          <div className="mb-8 grid items-center gap-5 rounded-xl border border-[#E8E1D7] bg-[#F5F1E9]/60 p-4 sm:grid-cols-12">
+            <div className="overflow-hidden rounded-lg bg-[#EEE8DE] sm:col-span-5">
+              <img
+                src={previewImage}
+                alt={`${form.brand} ${form.model}`}
+                className="aspect-[16/10] w-full object-cover"
+              />
+            </div>
+            <div className="sm:col-span-7">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B96743]">
+                Selected Vehicle Profile
+              </div>
+              <div className="mt-1 font-serif text-2xl font-semibold text-[#292923]">
+                {form.year} {form.brand} {form.model}
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-[#77766D]">
+                {Number(form.km_driven || 0).toLocaleString('en-IN')} km · {form.fuel} ·{' '}
+                {form.transmission} · {form.owner} · {form.seller_type}
+              </p>
+              {modelMeta && (
+                <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-[#77766D]">
+                  <span className="rounded-md border border-[#E8E1D7] bg-white px-2.5 py-1">
+                    {modelMeta.count} dataset records ({modelMeta.min_year}–{modelMeta.max_year})
+                  </span>
+                  <span className="rounded-md border border-[#E8E1D7] bg-white px-2.5 py-1">
+                    {form.engine_cc || '—'} CC · {form.max_power_bhp || '—'} bhp
+                  </span>
                 </div>
-                <div className="text-xs text-slate-500">
-                  Engine {form.engine_cc || '—'} CC · {form.max_power_bhp || '—'} bhp ·{' '}
-                  {form.mileage_kmpl || '—'} kmpl · {form.seats || '—'} seats
+              )}
+            </div>
+          </div>
+
+          {/* SECTION A - VEHICLE DETAILS */}
+          <div className="border-b border-[#E8E1D7] pb-8">
+            <div className="mb-4">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B96743]">
+                Section A
+              </span>
+              <h2 className="font-serif text-xl font-semibold text-[#292923]">Vehicle Details</h2>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label className={labelClass}>Car Brand</label>
+                <select
+                  value={form.brand}
+                  onChange={(e) => handleBrandChange(e.target.value)}
+                  disabled={loadingCatalog}
+                  className={inputClass}
+                >
+                  {brands.length === 0 ? (
+                    <option value={form.brand}>{form.brand}</option>
+                  ) : (
+                    brands.map((b) => (
+                      <option key={b} value={b}>
+                        {b} ({catalog[b]?.count})
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div>
+                <label className={labelClass}>Car Model</label>
+                <select
+                  value={form.model}
+                  onChange={(e) => handleModelChange(e.target.value)}
+                  disabled={loadingCatalog}
+                  className={inputClass}
+                >
+                  {modelsForBrand.length === 0 ? (
+                    <option value={form.model}>{form.model}</option>
+                  ) : (
+                    modelsForBrand.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[#77766D]">
+                  <span>Manufacturing Year</span>
+                  <span className="font-normal normal-case text-[#77766D]">
+                    Valid availability: {validMinYear} – {validMaxYear}
+                  </span>
+                </label>
+                <input
+                  type="number"
+                  min={validMinYear}
+                  max={validMaxYear}
+                  value={form.year}
+                  onChange={(e) => setForm({ ...form, year: e.target.value })}
+                  className={inputClass}
+                  required
+                />
+                {Number(form.year) > datasetMaxYear && (
+                  <p className="mt-1.5 text-[11px] text-[#8A5A2B]">
+                    Note: {form.year} is newer than historical {form.brand} {form.model} listings (
+                    {modelMeta?.min_year}–{datasetMaxYear}); valuation applies 2026 vehicle age to
+                    trained CarDekho depreciation curves.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION B - USAGE DETAILS */}
+          <div className="border-b border-[#E8E1D7] py-8">
+            <div className="mb-4">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B96743]">
+                Section B
+              </span>
+              <h2 className="font-serif text-xl font-semibold text-[#292923]">Usage Details</h2>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label className={labelClass}>Kilometres Driven</label>
+                <input
+                  type="number"
+                  min={100}
+                  max={600000}
+                  step={500}
+                  value={form.km_driven}
+                  onChange={(e) => setForm({ ...form, km_driven: e.target.value })}
+                  placeholder="e.g. 48000"
+                  className={inputClass}
+                  required
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Number of Previous Owners</label>
+                <select
+                  value={form.owner}
+                  onChange={(e) => setForm({ ...form, owner: e.target.value })}
+                  className={inputClass}
+                >
+                  <option value="First Owner">First Owner (Code 0)</option>
+                  <option value="Second Owner">Second Owner (Code 1)</option>
+                  <option value="Third Owner">Third Owner (Code 2)</option>
+                  <option value="Fourth & Above Owner">Fourth &amp; Above Owner (Code 3)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className={labelClass}>Fuel Type</label>
+                <div className="grid grid-cols-4 gap-2">
+                  {['Petrol', 'Diesel', 'CNG', 'LPG'].map((fuelOpt) => {
+                    const supported = validFuels.includes(fuelOpt);
+                    const active = form.fuel === fuelOpt;
+                    return (
+                      <button
+                        key={fuelOpt}
+                        type="button"
+                        disabled={!supported}
+                        onClick={() => handleFuelChange(fuelOpt)}
+                        className={`rounded-lg border px-2.5 py-2.5 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'border-[#B96743] bg-[#B96743] text-white'
+                            : supported
+                            ? 'border-[#E8E1D7] bg-[#F5F1E9]/40 text-[#292923] hover:border-[#B96743]'
+                            : 'cursor-not-allowed border-[#E8E1D7] bg-[#EEE8DE]/50 text-[#77766D] opacity-45'
+                        }`}
+                      >
+                        {fuelOpt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>Transmission</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {['Manual', 'Automatic'].map((transOpt) => {
+                    const active = form.transmission === transOpt;
+                    return (
+                      <button
+                        key={transOpt}
+                        type="button"
+                        onClick={() => setForm({ ...form, transmission: transOpt })}
+                        className={`rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors ${
+                          active
+                            ? 'border-[#B96743] bg-[#B96743] text-white'
+                            : 'border-[#E8E1D7] bg-[#F5F1E9]/40 text-[#292923] hover:border-[#B96743]'
+                        }`}
+                      >
+                        {transOpt}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
-            {showSpecs ? (
-              <ChevronUp className="h-4 w-4 text-slate-500" />
-            ) : (
-              <ChevronDown className="h-4 w-4 text-slate-500" />
-            )}
-          </button>
+          </div>
 
-          {showSpecs && (
-            <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 sm:grid-cols-4">
+          {/* SECTION C - TECHNICAL SPECIFICATIONS */}
+          <div className="border-b border-[#E8E1D7] py-8">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
-                  Engine (CC)
-                </label>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B96743]">
+                  Section C
+                </span>
+                <h2 className="font-serif text-xl font-semibold text-[#292923]">
+                  Technical Specifications
+                </h2>
+              </div>
+              <span className="text-xs text-[#77766D]">
+                Pre-populated from CarDekho catalog medians
+              </span>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label className={labelClass}>Engine Capacity (CC)</label>
                 <input
                   type="number"
                   step="1"
                   value={form.engine_cc}
                   onChange={(e) => setForm({ ...form, engine_cc: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
-                  Max Power (bhp)
-                </label>
+                <label className={labelClass}>Maximum Power (bhp)</label>
                 <input
                   type="number"
                   step="0.1"
                   value={form.max_power_bhp}
                   onChange={(e) => setForm({ ...form, max_power_bhp: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">
-                  Mileage (kmpl)
-                </label>
+                <label className={labelClass}>Mileage (kmpl)</label>
                 <input
                   type="number"
                   step="0.1"
                   value={form.mileage_kmpl}
                   onChange={(e) => setForm({ ...form, mileage_kmpl: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">Seats</label>
+                <label className={labelClass}>Seating Capacity</label>
                 <input
                   type="number"
                   min={2}
                   max={14}
                   value={form.seats}
                   onChange={(e) => setForm({ ...form, seats: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500"
+                  className={inputClass}
                 />
               </div>
             </div>
-          )}
-        </div>
-
-        {/* Dataset Note */}
-        <div className="mt-4 flex items-start gap-2 rounded-xl bg-sky-50/70 px-3.5 py-2.5 text-xs text-slate-600">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-          <span>
-            Note: The CarDekho v3 dataset predicts directly from vehicle identity, age, usage, and
-            engine/powertrain specifications without requiring manual entry of original showroom MSRP.
-          </span>
-        </div>
-
-        {/* Submit Button */}
-        <div className="mt-7 flex flex-col items-center justify-between gap-4 border-t border-slate-100 pt-6 sm:flex-row">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Car className="h-4 w-4 text-sky-600" />
-            <span>
-              Selected:{' '}
-              <strong className="text-slate-800">
-                {form.year} {form.brand} {form.model}
-              </strong>{' '}
-              ({form.fuel}, {form.transmission})
-            </span>
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting || loadingCatalog}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-8 py-3.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition-all hover:from-sky-400 hover:to-blue-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Running ML Model...
-              </>
-            ) : (
-              <>
-                <Gauge className="h-4 w-4" />
-                Predict Price
-              </>
-            )}
-          </button>
-        </div>
-      </form>
+          {/* SECTION D - SELLER DETAILS */}
+          <div className="py-8">
+            <div className="mb-4">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B96743]">
+                Section D
+              </span>
+              <h2 className="font-serif text-xl font-semibold text-[#292923]">Seller Details</h2>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              {['Individual', 'Dealer', 'Trustmark Dealer'].map((sellerOpt) => {
+                const active = form.seller_type === sellerOpt;
+                return (
+                  <button
+                    key={sellerOpt}
+                    type="button"
+                    onClick={() => setForm({ ...form, seller_type: sellerOpt })}
+                    className={`rounded-lg border px-4 py-3 text-left text-sm font-medium transition-colors ${
+                      active
+                        ? 'border-[#B96743] bg-[#F6EAE4] font-semibold text-[#292923]'
+                        : 'border-[#E8E1D7] bg-[#F5F1E9]/40 text-[#77766D] hover:border-[#D9CBB9] hover:text-[#292923]'
+                    }`}
+                  >
+                    {sellerOpt}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex items-start gap-2 rounded-lg border border-[#E8E1D7] bg-[#F5F1E9]/60 px-3.5 py-2.5 text-xs text-[#77766D]">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#B96743]" />
+              <span>
+                Valuations are generated directly from vehicle specifications, age in 2026,
+                odometer usage, and ownership history without requiring original showroom MSRP.
+              </span>
+            </div>
+          </div>
+
+          {/* Submit Footer */}
+          <div className="flex flex-col items-center justify-between gap-4 border-t border-[#E8E1D7] pt-6 sm:flex-row">
+            <div className="text-xs text-[#77766D]">
+              Ready to appraise:{' '}
+              <strong className="text-[#292923]">
+                {form.year} {form.brand} {form.model}
+              </strong>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting || loadingCatalog}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#B96743] px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#A25635] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Calculating Valuation...</span>
+                </>
+              ) : (
+                <>
+                  <span>Calculate My Car&apos;s Value</span>
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

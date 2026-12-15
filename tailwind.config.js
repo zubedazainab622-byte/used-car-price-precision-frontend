@@ -7,22 +7,23 @@ export default {
   theme: {
     extend: {
       colors: {
-        navy: {
-          950: '#070b14',
-          900: '#0b1221',
-          800: '#111a2e',
-          700: '#1a2744',
+        ivory: '#F5F1E9',
+        linen: '#EEE8DE',
+        espresso: '#292923',
+        stone: '#77766D',
+        terracotta: {
+          DEFAULT: '#B96743',
+          dark: '#A25635',
+          light: '#F6EAE4',
         },
-        electric: {
-          400: '#38bdf8',
-          500: '#0ea5e9',
-          600: '#0284c7',
-        },
+        sandstone: '#D9CBB9',
+        hairline: '#E8E1D7',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        serif: ['"Playfair Display"', 'Georgia', 'serif'],
+        sans: ['Manrope', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
     },
   },
   plugins: [],
-}
+};

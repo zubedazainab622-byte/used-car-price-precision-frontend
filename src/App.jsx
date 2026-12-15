@@ -21,7 +21,7 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <div className="flex min-h-screen flex-col bg-[#070b14] text-slate-100">
+      <div className="flex min-h-screen flex-col bg-[#F5F1E9] text-[#292923]">
         <Navbar health={health} />
         <main className="flex-1">
           <Routes>
