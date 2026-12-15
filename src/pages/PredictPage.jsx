@@ -446,7 +446,7 @@ export function PredictPage() {
                   type="number"
                   min={100}
                   max={600000}
-                  step={500}
+                  step={1}
                   value={form.km_driven}
                   onChange={(e) => setForm({ ...form, km_driven: e.target.value })}
                   placeholder="e.g. 48000"
