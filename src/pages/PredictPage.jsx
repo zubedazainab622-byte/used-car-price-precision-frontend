@@ -476,10 +476,10 @@ export function PredictPage() {
               onChange={(e) => setForm({ ...form, owner: e.target.value })}
               className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-500/20"
             >
-              <option value="First Owner">First Owner</option>
-              <option value="Second Owner">Second Owner</option>
-              <option value="Third Owner">Third Owner</option>
-              <option value="Fourth & Above Owner">Fourth &amp; Above Owner</option>
+              <option value="First Owner">First Owner (Code 0)</option>
+              <option value="Second Owner">Second Owner (Code 1)</option>
+              <option value="Third Owner">Third Owner (Code 2)</option>
+              <option value="Fourth & Above Owner">Fourth &amp; Above Owner (Code 3)</option>
             </select>
           </div>
 

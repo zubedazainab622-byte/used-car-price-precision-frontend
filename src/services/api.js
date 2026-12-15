@@ -32,6 +32,15 @@ export async function predictPrice(payload) {
   return handleResponse(res);
 }
 
+export async function compareOwners(payload) {
+  const res = await fetch(`${API_BASE}/compare-owners`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
+
 export async function fetchModels() {
   const res = await fetch(`${API_BASE}/models`);
   return handleResponse(res);
